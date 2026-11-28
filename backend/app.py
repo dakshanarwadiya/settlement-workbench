@@ -3,10 +3,11 @@ import os
 import re
 import secrets
 from contextlib import asynccontextmanager
-from functools import lru_cache
+from threading import Lock
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import false, literal, select, union_all
@@ -128,20 +129,31 @@ def create_app(database_url: str | None = None, mode: str | None = None) -> Fast
         raise ValueError("APP_MODE must be local or demo.")
     engine = open_engine(database_url)
 
-    @lru_cache(maxsize=1)
-    def ensure_database():
-        if hosted and engine.dialect.name != "postgresql":
-            raise RuntimeError("Hosted operation requires a PostgreSQL DATABASE_URL.")
-        initialize(engine)
+    initialized = False
+    initialization_lock = Lock()
+
+    def initialize_once():
+        nonlocal initialized
+        with initialization_lock:
+            if not initialized:
+                if hosted and engine.dialect.name != "postgresql":
+                    raise RuntimeError("Hosted operation requires a PostgreSQL DATABASE_URL.")
+                initialize(engine)
+                initialized = True
+
+    async def ensure_database():
+        if not initialized:
+            await run_in_threadpool(initialize_once)
 
     @asynccontextmanager
     async def lifespan(_):
-        ensure_database()
+        nonlocal initialized
+        await ensure_database()
         try:
             yield
         finally:
             engine.dispose()
-            ensure_database.cache_clear()
+            initialized = False
 
     api = FastAPI(title="Settlement Workbench", version="1.0.0", lifespan=lifespan)
 
@@ -152,7 +164,7 @@ def create_app(database_url: str | None = None, mode: str | None = None) -> Fast
         # Some serverless ASGI adapters do not send lifespan events.
         if hosted:
             try:
-                ensure_database()
+                await ensure_database()
             except SQLAlchemyError:
                 return JSONResponse({"detail": "Workspace storage is unavailable."}, status_code=503,
                                     headers={"Cache-Control": "private, no-store"})
@@ -225,7 +237,8 @@ def create_app(database_url: str | None = None, mode: str | None = None) -> Fast
     @api.get("/api/runs/{run_id}/export.csv")
     def download(run_id: str, request: Request):
         with engine.connect() as connection:
-            return export_run(read_run(connection, run_id, request.state.workspace))
+            run = read_run(connection, run_id, request.state.workspace)
+        return export_run(run)
 
     @api.get("/api/runs/{run_id}/export.xlsx")
     def download_workbook(run_id: str, request: Request):

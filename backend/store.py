@@ -6,8 +6,8 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from sqlalchemy import (
-    BigInteger, Column, ForeignKey, ForeignKeyConstraint, MetaData, String, Table,
-    and_, case, create_engine, event, func, insert, select, text, update,
+    JSON, BigInteger, Column, ForeignKey, ForeignKeyConstraint, MetaData, String, Table,
+    and_, bindparam, case, create_engine, event, func, insert, select, text, update,
 )
 from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.exc import IntegrityError
@@ -132,6 +132,10 @@ def original_status(item):
 
 def read_run(connection: Connection, run_id: str, workspace: str | None) -> dict:
     run = get_visible_run(connection, run_id, workspace)
+    return _read_saved_items(connection, run)
+
+
+def _read_saved_items(connection, run):
     statement = (
         select(items.c.reference, items.c.expected_paise, items.c.received_paise,
                items.c.difference_paise, items.c.status, items.c.note,
@@ -139,7 +143,7 @@ def read_run(connection: Connection, run_id: str, workspace: str | None) -> dict
                reviews.c.reviewer, reviews.c.disposition, reviews.c.reviewed_at)
         .select_from(items.outerjoin(fees).outerjoin(reviews, and_(
             reviews.c.run_id == items.c.run_id, reviews.c.reference == items.c.reference)))
-        .where(items.c.run_id == run_id)
+        .where(items.c.run_id == run["id"])
         .order_by(items.c.reference)
     )
     records = []
@@ -152,50 +156,81 @@ def read_run(connection: Connection, run_id: str, workspace: str | None) -> dict
     return {**run, "items": records}
 
 
+def _existing_demo_run(connection, run_id, workspace):
+    if workspace is None:
+        return None
+    # Serialize the quota check and insert for this visitor, including a replay
+    # arriving while the original import is still being committed.
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int(workspace[:15], 16)})
+    else:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    query = visible_runs(workspace)
+    existing = connection.execute(query.where(runs.c.id == run_id)).mappings().first()
+    if existing is None:
+        used = connection.scalar(select(func.count()).select_from(run_info).where(run_info.c.workspace == workspace))
+        if used >= DEMO_RUN_LIMIT:
+            raise HTTPException(429, f"This demo workspace has {DEMO_RUN_LIMIT} comparisons. "
+                                "Reopen one from history or use the local app for further imports.")
+    return existing
+
+
+def _insert_rows(connection, table, rows):
+    if connection.dialect.name == "postgresql":
+        # Send one bound document per batch. PostgreSQL expands it with the
+        # table's actual types, keeping integer paise exact in one INSERT.
+        columns = [table.c[name] for name in rows[0]]
+        batch = (func.json_to_recordset(bindparam("records", type_=JSON))
+                 .table_valued(*columns).render_derived(with_types=True))
+        connection.execute(insert(table).from_select(columns, select(*batch.c)), {"records": rows})
+    else:
+        connection.execute(insert(table), rows)
+
+
 def save_import(engine, run_id, workspace, records, label):
-    try:
-        with engine.begin() as connection:
-            if workspace is not None:
-                # Serialize quota checks for a visitor so simultaneous imports
-                # cannot oversubscribe their demo workspace or reject a replay.
-                if engine.dialect.name == "postgresql":
-                    connection.execute(text("SELECT pg_advisory_xact_lock(:key)"),
-                                       {"key": int(workspace[:15], 16)})
-                else:
-                    connection.exec_driver_sql("BEGIN IMMEDIATE")
-                query = visible_runs(workspace)
-                if connection.scalar(query.where(runs.c.id == run_id)) is not None:
-                    return read_run(connection, run_id, workspace)
-                used = connection.scalar(select(func.count()).select_from(query.subquery()))
-                if used >= DEMO_RUN_LIMIT:
-                    raise HTTPException(429, f"This demo workspace has {DEMO_RUN_LIMIT} comparisons. "
-                                        "Reopen one from history or use the local app for further imports.")
-            connection.execute(insert(runs).values(id=run_id))
-            connection.execute(insert(run_info).values(run_id=run_id, workspace=workspace, created_at=utc_now()))
-            if label is not None:
-                connection.execute(insert(labels).values(run_id=run_id, label=label))
-            storage_rows = [{column: record[column] for column in (
-                "reference", "expected_paise", "received_paise", "difference_paise", "status", "note"
-            )} | {"run_id": run_id} for record in records]
-            connection.execute(insert(items), storage_rows)
-            fee_rows = [
-                {"run_id": run_id, "reference": record["reference"], "fee_paise": record["fee_paise"]}
-                for record in records if record["fee_paise"]
-            ]
-            if fee_rows:
-                connection.execute(insert(fees), fee_rows)
-            return read_run(connection, run_id, workspace)
-    except IntegrityError:
-        # A concurrent or repeated import can own the normalized key. A failed
-        # transaction rolls back all its rows before looking up that existing run.
-        with engine.connect() as connection:
-            if connection.scalar(visible_runs(workspace).where(runs.c.id == run_id)) is None:
+    with engine.connect() as connection:
+        try:
+            with connection.begin():
+                existing = _existing_demo_run(connection, run_id, workspace)
+                if existing is None:
+                    created_at = utc_now()
+                    connection.execute(insert(runs).values(id=run_id))
+                    connection.execute(insert(run_info).values(run_id=run_id, workspace=workspace, created_at=created_at))
+                    if label is not None:
+                        connection.execute(insert(labels).values(run_id=run_id, label=label))
+                    storage_rows = [{column: record[column] for column in (
+                        "reference", "expected_paise", "received_paise", "difference_paise", "status", "note"
+                    )} | {"run_id": run_id} for record in records]
+                    _insert_rows(connection, items, storage_rows)
+                    fee_rows = [
+                        {"run_id": run_id, "reference": record["reference"], "fee_paise": record["fee_paise"]}
+                        for record in records if record["fee_paise"]
+                    ]
+                    if fee_rows:
+                        _insert_rows(connection, fees, fee_rows)
+        except IntegrityError:
+            # A competing import may own the normalized key. Preserve every other
+            # integrity error and look up a duplicate only after the full rollback.
+            existing = connection.execute(visible_runs(workspace).where(runs.c.id == run_id)).mappings().first()
+            if existing is None:
                 raise
-            return read_run(connection, run_id, workspace)
+        if existing is not None:
+            return _read_saved_items(connection, existing)
+        # References never change after import. Read just the keys in database
+        # collation order; all other initial values are already in memory.
+        ordered_refs = connection.scalars(select(items.c.reference).where(items.c.run_id == run_id)
+                                          .order_by(items.c.reference)).all()
+    by_reference = {row["reference"]: row for row in records}
+    initial = []
+    for reference in ordered_refs:
+        row = by_reference[reference]
+        initial.append({**row, "original_status": row["status"], "reviewer": None,
+                        "disposition": None, "reviewed_at": None})
+    return {"id": run_id, "created_at": created_at, "label": label, "items": initial}
 
 
 def save_review(connection, run_id, workspace, decision):
-    get_visible_run(connection, run_id, workspace)
+    run = get_visible_run(connection, run_id, workspace)
     target = (items.c.run_id == run_id) & (items.c.reference == decision.reference)
     changed = connection.execute(
         update(items).where(target, items.c.status.in_(OPEN_STATUSES))
@@ -212,4 +247,4 @@ def save_review(connection, run_id, workspace, decision):
         run_id=run_id, reference=decision.reference, reviewer=decision.reviewer,
         disposition=decision.disposition, reviewed_at=utc_now(),
     ))
-    return read_run(connection, run_id, workspace)
+    return _read_saved_items(connection, run)

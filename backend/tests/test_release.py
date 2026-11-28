@@ -128,6 +128,29 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(result, success)
         self.assertEqual(self.import_sample(client), result)
 
+    def test_new_import_matches_reopened_rows_and_database_sort_order(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript("""
+                CREATE TABLE reconciliation_runs (id VARCHAR(64) PRIMARY KEY);
+                CREATE TABLE reconciliation_items (
+                    run_id VARCHAR(64), reference VARCHAR(80) COLLATE NOCASE,
+                    expected_paise BIGINT, received_paise BIGINT, difference_paise BIGINT,
+                    status VARCHAR(24), note VARCHAR(500), PRIMARY KEY(run_id, reference),
+                    FOREIGN KEY(run_id) REFERENCES reconciliation_runs(id)
+                );
+            """)
+        client = self.client("demo")
+        files = {"ledger_csv": "reference,amount\nBravo,1\nalpha,2",
+                 "settlements_csv": "reference,amount,fee\nCharlie,3,0\nalpha,1.90,0.10",
+                 "label": "Mixed reference order"}
+        client.get("/api/session")
+        imported = client.post("/api/runs", json=files)
+        self.assertEqual(imported.status_code, 200, imported.text)
+        run = imported.json()
+        self.assertEqual([row["reference"] for row in run["items"]], ["alpha", "Bravo", "Charlie"])
+        self.assertEqual(client.get("/api/runs/" + run["id"]).json(), run)
+        self.assertEqual(client.post("/api/runs", json=files).json(), run)
+
     def test_preupgrade_reviewed_records_and_history(self):
         with closing(sqlite3.connect(self.path)) as db:
             db.executescript("""

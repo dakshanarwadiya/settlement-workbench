@@ -6,6 +6,8 @@ import { ImportPanel } from "./ImportPanel";
 import { RunView } from "./RunView";
 import type { ReviewDraft } from "./RunView";
 import { dateLabel, readStored, remember } from "./presentation";
+import sampleLedger from "../../samples/merchant-ledger.csv?raw";
+import samplePayouts from "../../samples/processor-settlements.csv?raw";
 import "./styles.css";
 
 type Page = "workspace" | "history";
@@ -29,10 +31,7 @@ function App() {
     let mounted = true;
     async function start() {
       try {
-        const session = await api<{mode:string}>("/api/session");
-        if (mounted) setDemo(session.mode === "demo");
-        const previous = readStored("settlement.last");
-        let id = previous;
+        let id = readStored("settlement.last");
         let title = id ? titleFor(id) : "";
         if (!id) {
           try {
@@ -40,9 +39,15 @@ function App() {
             if (old && typeof old.id === "string") {id = old.id; title = String(old.source || titleFor(id));}
           } catch { /* Older storage may be incomplete. */ }
         }
-        if (!id || !mounted) return;
-        const found = await api<Run>(runUrl(id));
-        if (mounted) {setRun(found);setSource(found.label || title);setImport(false);}
+        const [session, saved] = await Promise.allSettled([
+          api<{mode:string}>("/api/session"),
+          id ? api<Run>(runUrl(id)) : Promise.resolve(null)
+        ]);
+        if (!mounted) return;
+        if (session.status === "rejected") throw session.reason;
+        setDemo(session.value.mode === "demo");
+        if (saved.status === "rejected") throw saved.reason;
+        if (saved.value) {setRun(saved.value);setSource(saved.value.label || title);setImport(false);}
       } catch(cause) {
         if (!mounted) return;
         if (cause instanceof ApiError && cause.status === 404) {
@@ -86,7 +91,7 @@ function App() {
     if(busy)return;
     setBusy(files ? "import" : "sample");setError("");setNotice("");
     try {
-      const inputs = files ?? await api<SourceFiles>("/api/sample");
+      const inputs = files ?? {ledger_csv:sampleLedger, settlements_csv:samplePayouts};
       const cleanLabel = Array.from(label.replace(/\s+/g," ").trim()).slice(0,160).join("");
       const result = await api<Run>("/api/runs",{...inputs,label:cleanLabel || "Imported statements"});
       openRun(result,cleanLabel);

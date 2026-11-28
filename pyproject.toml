@@ -1,0 +1,4 @@
+# The only StaticFiles mount contains the compiled, public Workbench and Release Desk.
+# Visitor data is served separately by the private /api routes.
+[tool.vercel.fastapi.static]
+cdn = true

@@ -1,15 +1,42 @@
+import asyncio
 import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app import create_app
+
+
+class ConcurrentColdStartTests(unittest.IsolatedAsyncioTestCase):
+    async def test_one_cold_start_leaves_unrelated_requests_responsive(self):
+        started, resume = Event(), Event()
+
+        def slow_storage(_):
+            started.set()
+            if not resume.wait(5):
+                raise TimeoutError("Database setup blocked the event loop.")
+
+        with patch.dict("os.environ", {"VERCEL": "1"}), patch("backend.app.initialize", side_effect=slow_storage) as setup:
+            app = create_app("postgresql://test@127.0.0.1:1/test")
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
+                sessions = [asyncio.create_task(client.get("/api/session")) for _ in range(4)]
+                try:
+                    self.assertTrue(await asyncio.to_thread(started.wait, 3))
+                    self.assertEqual((await asyncio.wait_for(client.get("/docs"), 2)).status_code, 200)
+                    self.assertTrue(all(not session.done() for session in sessions))
+                finally:
+                    resume.set()
+                    replies = await asyncio.gather(*sessions)
+                self.assertTrue(all(reply.status_code == 200 for reply in replies))
+                setup.assert_called_once()
 
 
 class ReadinessTests(unittest.TestCase):
