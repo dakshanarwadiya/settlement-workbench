@@ -8,6 +8,8 @@ The report uses eight fictional Pune and Nagpur settlement references. Expected 
 
 [Open the hosted Settlement Release Desk](https://settlement-release-desk.vercel.app).
 
+Vercel rebuilds the public demo when a commit lands on `main`. In Vercel’s Deployments view, open the production deployment to match its Git commit to the revision you pushed. The Jenkins runs shown in the demo come from the release evidence archived in this repository.
+
 The hosted portfolio demo shows an archived Jenkins rehearsal with two successful deployments and a rollback. Release history includes the actual UTC journal entries, both artifact fingerprints and the restored release ZIP. The local installation below runs the pipeline and accepts new releases.
 
 To publish the read-only site on Vercel, import this repository using the project root and the **Other** framework preset. The checked-in configuration runs `python3 build_public.py` and serves `public/`. No database, secrets or paid services are required. The build checks the generated artifacts against the archived SHA-256 values before writing the site.
