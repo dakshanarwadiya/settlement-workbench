@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["sin1"],
+  "buildCommand": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build"
+}

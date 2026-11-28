@@ -1,0 +1,12 @@
+.git
+.vercel
+.venv
+.env*
+**/__pycache__
+**/*.pyc
+**/*.sqlite3*
+**/node_modules
+frontend/dist
+backend/tests
+backend/requirements.txt
+demo

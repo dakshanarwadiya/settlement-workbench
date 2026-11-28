@@ -1,0 +1,7 @@
+﻿run_id,reference,ledger_gross_inr,processor_fee_inr,expected_net_inr,settled_inr,difference_inr,original_status,status,disposition,reviewer,review_note,reviewed_at_utc
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1001,1200.00,0.00,1200.00,1200.00,0.00,matched,matched,,,,
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1002,10000.00,0.00,10000.00,9750.00,250.00,amount_mismatch,reviewed,processor_followup,Demo analyst,Asked the processor to confirm the ₹250 short payment before close.,2026-11-28T06:38:12.018994Z
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1003,450.50,0.00,450.50,450.50,0.00,matched,matched,,,,
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1004,799.00,,799.00,,799.00,missing_settlement,missing_settlement,,,,
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1005,2500.00,20.00,2480.00,2480.00,0.00,matched,matched,,,,
+b834d21eb0439adc0ecf0272aae7d8bf01985ce64ae78d9032f28154f70ff5ff,TXN-1006,,0.00,,125.00,-125.00,missing_ledger,missing_ledger,,,,
