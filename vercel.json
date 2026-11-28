@@ -5,6 +5,18 @@
   "buildCommand": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build && mkdir -p public && cp -R frontend/dist/. public/",
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=86400" }
+      ]
+    },
+    {
+      "source": "/release-desk/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=86400" }
+      ]
+    },
+    {
       "source": "/assets/:file*",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
