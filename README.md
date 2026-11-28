@@ -70,6 +70,8 @@ The compiled app serves both the UI and [the API reference](http://127.0.0.1:812
 
 ### Deploy from this repository
 
+Daksha’s `daksha12` Hobby project follows the `main` branch. A push starts a production build. The dedicated Neon Free database supplies `DATABASE_URL` to the production environment.
+
 1. Import this repository into the owner's Vercel Hobby workspace, using the repository root as the project directory. The project configuration selects FastAPI, builds the frontend and requests the Singapore function region.
 2. Connect a dedicated Neon Free database to the project's **Production** environment. Choose Singapore for the database region when available. Supply the pooled connection URL through the protected `DATABASE_URL` environment variable, then deploy or redeploy. The service creates its application tables in the new database. [Neon integration guide](https://neon.com/docs/guides/vercel-native-integration)
 3. Open the production domain shown by Vercel. Load the sample, save a fictional review, download both reports and refresh the page. A private window should start with an empty run history.
