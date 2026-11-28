@@ -17,12 +17,13 @@ DECISIONS = {
     "processor_followup": "Processor follow-up", "ledger_correction": "Ledger correction",
     "accepted_difference": "Accepted difference", "other": "Other",
 }
+DETAIL_ROW_HEIGHT = 22
 
 
 def money(sheet, row, col, paise, formats):
     if paise is None:
-        sheet.write_blank(row, col, None, formats["money"])
-    elif abs(paise) > 999_999_999_999_999:
+        return
+    if abs(paise) > 999_999_999_999_999:
         # Excel preserves only 15 significant digits in a numeric cell.
         sheet.write_string(row, col, inr(paise), formats["exact"])
     else:
@@ -30,13 +31,11 @@ def money(sheet, row, col, paise, formats):
 
 
 def words(sheet, row, col, value, style):
-    if value is None or value == "":
-        sheet.write_blank(row, col, None, style)
-    else:
+    if value is not None and value != "":
         sheet.write_string(row, col, value, style)
 
 
-def table_header(sheet, title, description, columns, widths, formats):
+def table_header(sheet, title, description, columns, widths, formats, money_columns):
     end = len(columns) - 1
     sheet.hide_gridlines(2)
     sheet.set_tab_color("#317764")
@@ -46,8 +45,10 @@ def table_header(sheet, title, description, columns, widths, formats):
     sheet.set_row(1, 28)
     sheet.set_row(2, 8)
     sheet.set_row(3, 25)
+    sheet.set_default_row(DETAIL_ROW_HEIGHT)
     for col, (label, width) in enumerate(zip(columns, widths, strict=True)):
-        sheet.set_column(col, col, width)
+        # Empty detail cells inherit the column style without individual XLSX records.
+        sheet.set_column(col, col, width, formats["money" if col in money_columns else "text"])
         sheet.write_string(3, col, label, formats["header"])
     sheet.freeze_panes(4, 1)
 
@@ -105,8 +106,10 @@ def summary(sheet, run, totals, formats):
 
 
 def detail_height(note, width):
-    lines = sum(max(1, ceil(len(part) / width)) for part in (note or "").split("\n"))
-    return min(240, max(22, 16 * lines + 4))
+    if not note or (len(note) <= width and "\n" not in note):
+        return DETAIL_ROW_HEIGHT
+    lines = sum(max(1, ceil(len(part) / width)) for part in note.split("\n"))
+    return min(240, max(DETAIL_ROW_HEIGHT, 16 * lines + 4))
 
 
 def export_workbook(run):
@@ -131,12 +134,12 @@ def export_workbook(run):
         table_header(follow, "Recorded follow-up requests",
                      "Processor queries and ledger corrections recorded by a reviewer. Cash settlement is tracked separately.",
                      ["Reference", "Disposition", "Difference (INR)", "Reviewer", "Review note", "Reviewed at (UTC)"],
-                     [27, 25, 22, 26, 68, 30], formats)
+                     [27, 25, 22, 26, 68, 30], formats, money_columns={2})
         table_header(ledger, "Transaction register",
                      "Amounts are in INR. A blank amount indicates a missing source record. Differences are expected net less deposited.",
                      ["Reference", "Gross ledger", "Processor fee", "Expected net", "Deposited", "Difference", "Original finding",
                       "Current status", "Disposition", "Reviewer", "Review note", "Reviewed at (UTC)"],
-                     [27, 21, 19, 21, 21, 21, 24, 23, 25, 26, 68, 30], formats)
+                     [27, 21, 19, 21, 21, 21, 24, 23, 25, 26, 68, 30], formats, money_columns=range(1, 6))
         next_follow = 4
         for row, item in enumerate(run["items"], 4):
             words(ledger, row, 0, item["reference"], formats["text"])
@@ -151,13 +154,15 @@ def export_workbook(run):
                 words(ledger, row, col, value, formats["text"])
             height = max(detail_height(item["note"], 65), detail_height(item["reference"], 24),
                          detail_height(item["reviewer"], 22))
-            ledger.set_row(row, height)
+            if height != DETAIL_ROW_HEIGHT:
+                ledger.set_row(row, height)
             if item["status"] == "reviewed" and item["disposition"] in {"processor_followup", "ledger_correction"}:
                 for col, value in ((0, item["reference"]), (1, disposition), (3, item["reviewer"]),
                                    (4, item["note"]), (5, item["reviewed_at"])):
                     words(follow, next_follow, col, value, formats["text"])
                 money(follow, next_follow, 2, item["difference_paise"], formats)
-                follow.set_row(next_follow, height)
+                if height != DETAIL_ROW_HEIGHT:
+                    follow.set_row(next_follow, height)
                 next_follow += 1
         ledger.autofilter(3, 0, 3 + len(run["items"]), 11)
         if next_follow > 4:

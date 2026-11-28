@@ -167,6 +167,33 @@ class WorkbookTests(unittest.TestCase):
             with self.subTest(measure=measure):
                 self.assertEqual(controls[measure], imported)
 
+    def test_missing_payout_keeps_money_format_and_multiline_review_stays_visible(self):
+        run_id = self.import_run(REVIEW_FIXTURE)["id"]
+        self.client.post(f"/api/runs/{run_id}/review", json={
+            "reference": "NOD", "disposition": "processor_followup", "reviewer": REVIEWER, "note": NOTE,
+        }).raise_for_status()
+        response = self.client.get(f"/api/runs/{run_id}/export.xlsx")
+        response.raise_for_status()
+        rows = worksheet_rows(response.content)["Transactions"]
+        by_ref = {row["A"]: number for number, row in rows.items() if number >= 5}
+        missing, zero = by_ref["NOD"], by_ref["ZER"]
+        self.assertIsNone(rows[missing].get("E"))
+        self.assertEqual(rows[zero]["E"], Decimal("0"))
+        with ZipFile(io.BytesIO(response.content)) as archive:
+            ledger = ET.fromstring(archive.read("xl/worksheets/sheet3.xml"))
+            follow = ET.fromstring(archive.read("xl/worksheets/sheet2.xml"))
+        # Excel can store a cell's format on the cell itself or on its column.
+        col = next(col for col in ledger.findall(".//{*}col") if int(col.get("min")) <= 5 <= int(col.get("max")))
+        blank_cell = ledger.find(f".//{{*}}c[@r='E{missing}']")
+        blank_style = blank_cell.get("s", col.get("style")) if blank_cell is not None else col.get("style")
+        zero_style = ledger.find(f".//{{*}}c[@r='E{zero}']").get("s")
+        self.assertIsNotNone(zero_style)
+        self.assertEqual(blank_style, zero_style)
+        for sheet, number, height in ((ledger, missing, 36), (ledger, zero, 22), (follow, 5, 36)):
+            row = sheet.find(f".//{{*}}row[@r='{number}']")
+            default = sheet.find("{*}sheetFormatPr").get("defaultRowHeight")
+            self.assertEqual(float(row.get("ht", default)), height)
+
     def test_only_the_owning_demo_workspace_can_download_its_snapshot(self):
         with TestClient(create_app(self.db, "demo"), base_url="https://sample.test") as visitor:
             run = visitor.post("/api/runs", json=REVIEW_FIXTURE).json()
