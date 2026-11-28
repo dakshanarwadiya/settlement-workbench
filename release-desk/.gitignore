@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.terraform/
+.runtime/
+.tools/
+dist/
+public/
+.vercel/
+.env*
+*.tfstate*
+*.tfplan
+*.sqlite3*
+*.log
+production-status.json

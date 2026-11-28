@@ -7,6 +7,11 @@
 **/*.sqlite3*
 **/node_modules
 frontend/dist
+frontend/public/release-desk
+release-desk/.runtime
+release-desk/.tools
+release-desk/infra/.terraform
+release-desk/tests
 backend/tests
 backend/requirements.txt
 demo

@@ -22,7 +22,9 @@ button,a,input,textarea,select {touch-action:manipulation}
 .mark i:nth-child(2) {height:17px}
 .mark i:last-child {height:9px}
 nav {align-self:stretch;gap:22px}
-nav button {position:relative;background:transparent;border:0;color:#c8dacf;padding:3px 1px 0;font-size:.9rem}
+nav button,nav a {position:relative;background:transparent;border:0;color:#c8dacf;padding:3px 1px 0;font-size:.9rem}
+nav a {display:inline-flex;align-items:center;text-decoration:none}
+nav a:hover {color:#fff;text-decoration:underline}
 nav button[aria-current=page] {color:#fff;font-weight:650;box-shadow:inset 0 -3px #bbdb97}
 main {padding-bottom:58px}
 main:focus {outline:none}
@@ -163,7 +165,7 @@ code {background:#ecf3ed;color:#244a38;border-radius:2px;padding:1px 4px}
   .page-width {width:calc(100% - 28px)}
   .mast-inner {min-height:55px;gap:10px;flex-wrap:wrap}
   nav {gap:11px;min-height:38px}
-  nav button {font-size:.84rem}
+  nav button,nav a {font-size:.84rem}
   .brand {font-size:.95rem;gap:8px}
   .mark {width:23px;height:23px}
   .page-heading {flex-wrap:wrap;gap:14px;padding:26px 0 17px}

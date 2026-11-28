@@ -127,6 +127,7 @@ function App() {
       <nav aria-label="Main navigation">
         <button type="button" aria-current={page==="workspace"?"page":undefined} disabled={!!busy} onClick={workspace}>Workspace</button>
         <button type="button" aria-current={page==="history"?"page":undefined} disabled={!!busy} onClick={()=>void loadHistory()}>Run history</button>
+        <a href="/release-desk/">Release desk</a>
       </nav>
     </div></header>
     <main className="page-width" id="content" tabIndex={-1}>

@@ -4,6 +4,8 @@ Reconcile an INR merchant ledger against a processor’s net payouts. A finance 
 
 Use the bundled sample for a six-reference walkthrough. Each visitor gets a separate review history for fictional statements. [Open the live workbench](https://settlement-workbench.vercel.app)
 
+Choose **Release desk** in the top navigation to see the payout snapshot, inspect two recorded Jenkins promotions and a rollback, and download the restored release ZIP. Both workflows share this deployment. The [release pipeline source and local instructions](release-desk/README.md) include the Jenkinsfile, Terraform configuration and archived run evidence.
+
 ## Try the sample
 
 The package includes a [23-second walkthrough](demo/walkthrough.mp4) and both reports downloaded from the sample review. [Excel workbook](demo/example-review.xlsx) · [CSV register](demo/example-review.csv)
@@ -41,7 +43,7 @@ The merchant file uses `reference,amount`. The processor file uses `reference,am
 
 ## Run from source
 
-From the project root, build the browser application with Node 22.12+ and npm.
+From the project root, build with Node 22.12+, npm and Python 3.12. The frontend build also verifies the archived release fingerprints and generates the Release Desk pages. If Python is outside your PATH, set `WORKBENCH_PYTHON` to the interpreter's full path before running npm.
 
 ```powershell
 npm --prefix frontend ci
@@ -74,7 +76,7 @@ Daksha’s `daksha12` Hobby project follows the `main` branch. A push starts a p
 
 1. Import this repository into the owner's Vercel Hobby workspace, using the repository root as the project directory. The project configuration selects FastAPI, builds the frontend and requests the Singapore function region.
 2. Connect a dedicated Neon Free database to the project's **Production** environment. Choose Singapore for the database region when available. Supply the pooled connection URL through the protected `DATABASE_URL` environment variable, then deploy or redeploy. The service creates its application tables in the new database. [Neon integration guide](https://neon.com/docs/guides/vercel-native-integration)
-3. Open the production domain shown by Vercel. Load the sample, save a fictional review, download both reports and refresh the page. A private window should start with an empty run history.
+3. Open the production domain shown by Vercel. Load the sample, save a fictional review, download both reports and refresh the page. A private window should start with an empty run history. Select **Release desk**, open the release history and download the restored ZIP from the same domain.
 
 ## Verify
 

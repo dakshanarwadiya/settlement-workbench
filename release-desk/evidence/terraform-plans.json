@@ -1,0 +1,75 @@
+{
+  "terraform": "1.17.1",
+  "local_provider": "2.9.1",
+  "tests_passed": 6,
+  "plans": [
+    {
+      "plan": "provision",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "create"
+        ],
+        "local_file.target[\"staging\"]": [
+          "create"
+        ]
+      }
+    },
+    {
+      "plan": "unchanged",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "no-op"
+        ],
+        "local_file.target[\"staging\"]": [
+          "no-op"
+        ]
+      }
+    },
+    {
+      "plan": "repair",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "no-op"
+        ],
+        "local_file.target[\"staging\"]": [
+          "create"
+        ]
+      }
+    },
+    {
+      "plan": "repaired-steady",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "no-op"
+        ],
+        "local_file.target[\"staging\"]": [
+          "no-op"
+        ]
+      }
+    },
+    {
+      "plan": "fresh-checkout-uses-same-state",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "no-op"
+        ],
+        "local_file.target[\"staging\"]": [
+          "no-op"
+        ]
+      }
+    },
+    {
+      "plan": "retire-targets",
+      "changes": {
+        "local_file.target[\"production\"]": [
+          "delete"
+        ],
+        "local_file.target[\"staging\"]": [
+          "delete"
+        ]
+      }
+    }
+  ],
+  "separate_runtime_preserved": true,
+  "fresh_checkout_recovered_shared_state": true
+}
