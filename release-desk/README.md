@@ -24,8 +24,8 @@ Follow [the Jenkins setup guide](ci/README.md) for a personal Windows controller
 
 | Stage | What to inspect |
 | --- | --- |
-| Test and package | Python tests and Terraform formatting run before the build. The candidate ZIP contains the report, its stylesheet and its JSON data. Building the same version from the same inputs produces identical bytes. |
-| Plan and apply | Terraform writes separate staging and production target definitions. Jenkins applies the exact saved plan. The default listener ports are 8764 and 8765. |
+| Test and package | Jenkins tests the Python code and builds the candidate ZIP while a parallel branch checks Terraform formatting and prepares the plan. The ZIP contains the report, its stylesheet and its JSON data. Building the same version from the same inputs produces identical bytes. |
+| Plan and apply | Once both branches pass, Jenkins applies the exact saved Terraform plan for separate staging and production targets. The default listener ports are 8764 and 8765. |
 | Stage and promote | The release tool validates the rows and totals. The smoke check requests the report, stylesheet, JSON and health endpoint through a temporary loopback HTTP server. Promotion compares the requested artifact’s SHA-256 with staging before copying its exact bytes to production. |
 | Verify and archive | Jenkins checks production and archives its release record. Deploy jobs also archive the candidate ZIP. SQLite keeps the artifact, previous version and UTC event together in one transaction. |
 

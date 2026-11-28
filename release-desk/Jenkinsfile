@@ -38,21 +38,33 @@ node(env.RELEASE_AGENT_LABEL ?: '') {
                     }
                 }
                 dir(localSource ? '.' : 'release-desk') {
-                    stage('Test') {
-                        runStep('"$RELEASE_PYTHON" -m unittest discover -s tests -v')
-                        runStep('"$RELEASE_TERRAFORM" -chdir=infra fmt -check -recursive')
-                    }
+                    parallel(
+                        'Test and package': {
+                            stage('Unit tests') {
+                                runStep('"$RELEASE_PYTHON" -m unittest discover -s tests -v')
+                            }
+                            if (action == 'DEPLOY') {
+                                stage('Package') {
+                                    runStep('"$RELEASE_PYTHON" releasectl.py build --version "$RELEASE_VERSION" --out dist/release.zip')
+                                }
+                            }
+                        },
+                        'Format and plan': {
+                            stage('Format') {
+                                runStep('"$RELEASE_TERRAFORM" -chdir=infra fmt -check -recursive')
+                            }
+                            if (action == 'DEPLOY') {
+                                stage('Plan') {
+                                    // The state path stays on the agent when Jenkins replaces a workspace.
+                                    runStep('"$RELEASE_PYTHON" -c "import os; from pathlib import Path; Path(os.environ[\'TF_VAR_target_dir\']).mkdir(parents=True, exist_ok=True)"')
+                                    runStep('"$RELEASE_TERRAFORM" -chdir=infra init -input=false -no-color -lockfile=readonly -backend-config="path=$TF_STATE"')
+                                    runStep('"$RELEASE_TERRAFORM" -chdir=infra validate -no-color')
+                                    runStep('"$RELEASE_TERRAFORM" -chdir=infra plan -input=false -no-color -out=release.tfplan')
+                                }
+                            }
+                        }
+                    )
                     if (action == 'DEPLOY') {
-                        stage('Package') {
-                            runStep('"$RELEASE_PYTHON" releasectl.py build --version "$RELEASE_VERSION" --out dist/release.zip')
-                        }
-                        stage('Plan') {
-                            // The state path stays on the agent when Jenkins replaces a workspace.
-                            runStep('"$RELEASE_PYTHON" -c "import os; from pathlib import Path; Path(os.environ[\'TF_VAR_target_dir\']).mkdir(parents=True, exist_ok=True)"')
-                            runStep('"$RELEASE_TERRAFORM" -chdir=infra init -input=false -no-color -lockfile=readonly -backend-config="path=$TF_STATE"')
-                            runStep('"$RELEASE_TERRAFORM" -chdir=infra validate -no-color')
-                            runStep('"$RELEASE_TERRAFORM" -chdir=infra plan -input=false -no-color -out=release.tfplan')
-                        }
                         stage('Apply saved plan') {
                             runStep('"$RELEASE_TERRAFORM" -chdir=infra apply -input=false -no-color release.tfplan')
                         }
