@@ -1,0 +1,15 @@
+.git
+.vercel
+.runtime
+.tools
+.env*
+*.log
+**/*.log
+.venv
+**/__pycache__
+**/.terraform
+**/*.sqlite3*
+**/*.tfstate*
+**/*.tfplan
+public
+dist

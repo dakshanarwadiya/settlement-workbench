@@ -1,0 +1,37 @@
+[
+  {
+    "build": 1,
+    "action": "DEPLOY",
+    "result": "SUCCESS",
+    "production_version": "build-1",
+    "sha256": "48e0ca5c1e18c9c63b79c3c745cc2c90abb4409885fdd6468272bf50b4925f99",
+    "artifacts": [
+      "dist/release.zip",
+      "production-status.json"
+    ],
+    "duration_ms": 8985
+  },
+  {
+    "build": 2,
+    "action": "DEPLOY",
+    "result": "SUCCESS",
+    "production_version": "build-2",
+    "sha256": "a49ae894de0d45d88c5e52a2ee55d0e5f0bf0679e87436701fdc079a2afa0d42",
+    "artifacts": [
+      "dist/release.zip",
+      "production-status.json"
+    ],
+    "duration_ms": 8379
+  },
+  {
+    "build": 3,
+    "action": "ROLLBACK",
+    "result": "SUCCESS",
+    "production_version": "build-1",
+    "sha256": "48e0ca5c1e18c9c63b79c3c745cc2c90abb4409885fdd6468272bf50b4925f99",
+    "artifacts": [
+      "production-status.json"
+    ],
+    "duration_ms": 3610
+  }
+]

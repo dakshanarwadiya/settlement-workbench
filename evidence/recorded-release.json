@@ -1,0 +1,38 @@
+{
+  "environment": "production",
+  "port": 8765,
+  "active": {
+    "seq": 3,
+    "action": "rollback",
+    "at_utc": "2026-11-28T06:59:12.217+00:00",
+    "version": "build-1",
+    "sha256": "48e0ca5c1e18c9c63b79c3c745cc2c90abb4409885fdd6468272bf50b4925f99",
+    "prior_version": "build-2"
+  },
+  "history": [
+    {
+      "seq": 3,
+      "action": "rollback",
+      "at_utc": "2026-11-28T06:59:12.217+00:00",
+      "version": "build-1",
+      "sha256": "48e0ca5c1e18c9c63b79c3c745cc2c90abb4409885fdd6468272bf50b4925f99",
+      "prior_version": "build-2"
+    },
+    {
+      "seq": 2,
+      "action": "promote",
+      "at_utc": "2026-11-28T06:59:02.079+00:00",
+      "version": "build-2",
+      "sha256": "a49ae894de0d45d88c5e52a2ee55d0e5f0bf0679e87436701fdc079a2afa0d42",
+      "prior_version": "build-1"
+    },
+    {
+      "seq": 1,
+      "action": "promote",
+      "at_utc": "2026-11-28T06:58:47.531+00:00",
+      "version": "build-1",
+      "sha256": "48e0ca5c1e18c9c63b79c3c745cc2c90abb4409885fdd6468272bf50b4925f99",
+      "prior_version": null
+    }
+  ]
+}
